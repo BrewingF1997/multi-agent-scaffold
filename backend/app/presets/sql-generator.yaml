@@ -1,0 +1,8 @@
+name: sql-generator
+title: SQL Generator Agent
+description: Convert a data requirement or software design into an executable MySQL schema.
+tasks:
+  - id: create-sql
+    agent_id: sql_generator
+    description: Analyze the input and generate a MySQL schema.
+    depends_on: []

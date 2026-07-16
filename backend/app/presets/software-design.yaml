@@ -1,0 +1,8 @@
+name: software-design
+title: Software Design Agent
+description: Convert a requirement into an implementation-ready software design document.
+tasks:
+  - id: create-design
+    agent_id: software_designer
+    description: Analyze the requirement and create a software design document.
+    depends_on: []

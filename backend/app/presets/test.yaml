@@ -1,0 +1,16 @@
+name: test
+title: Two-step Software Builder
+description: Create a short software design and then generate a MySQL schema.
+tasks:
+  - id: create-design
+    agent_id: software_designer
+    description: Convert the user requirement into a short software design document.
+    depends_on: []
+
+  - id: create-sql
+    agent_id: sql_generator
+    description: Generate a SQL schema from the completed software design document.
+    depends_on: [create-design]
+    input_from:
+      design_document: create-design
+
