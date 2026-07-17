@@ -45,8 +45,8 @@ export function SessionsPage() {
             key={run.id}
             role="button"
             tabIndex={0}
-            onClick={() => navigate(`/agent?run=${encodeURIComponent(run.id)}`)}
-            onKeyDown={(event) => { if (event.key === "Enter") navigate(`/agent?run=${encodeURIComponent(run.id)}`); }}
+            onClick={() => navigate(`/agent/run?run=${encodeURIComponent(run.id)}`)}
+            onKeyDown={(event) => { if (event.key === "Enter") navigate(`/agent/run?run=${encodeURIComponent(run.id)}`); }}
           >
             <span className="session-title"><i><Bot size={15} /></i><strong>{run.prompt}</strong></span>
             <span>{run.preset}</span><span><i className={`run-status status-${run.status}`}>{run.status}</i></span>

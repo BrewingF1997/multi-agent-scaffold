@@ -24,6 +24,8 @@ class DagOrchestrator:
         prompt: str,
         workflow_name: str,
         tasks: list[TaskSpec],
+        final_task_id: str | None = None,
+        config_snapshot: dict | None = None,
     ) -> RunState:
         self._validate(tasks)
         run = RunState(
@@ -37,6 +39,8 @@ class DagOrchestrator:
                 )
                 for task in tasks
             ],
+            final_task_id=final_task_id,
+            config_snapshot=config_snapshot,
         )
         self.store.create(run)
         self._emit(run, "run.created", data={"preset": workflow_name, "tasks": [t.model_dump() for t in run.tasks]})
@@ -66,7 +70,8 @@ class DagOrchestrator:
         if failed:
             run.error = "; ".join(f"{task.id}: {task.error}" for task in failed)
         else:
-            run.final_output = run.tasks[-1].output
+            final_task = self._task(run, run.final_task_id) if run.final_task_id else run.tasks[-1]
+            run.final_output = final_task.output
         self.store.save(run)
         self._emit(run, "run.completed", data={"status": run.status.value, "error": run.error})
         return run

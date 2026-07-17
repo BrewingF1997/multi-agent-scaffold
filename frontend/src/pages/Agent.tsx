@@ -3,12 +3,10 @@ import {
   Bot,
   Braces,
   Check,
-  Database,
   Download,
   FileText,
   LoaderCircle,
   Network,
-  PenTool,
   Plus,
   Send,
   Sparkles,
@@ -16,38 +14,9 @@ import {
 } from "lucide-react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { WorkflowCard } from "../components/WorkflowCard";
-import { artifactUrl, createRun, getRun, listAgents, listPresets } from "../lib/api";
-import type { AgentInfo, RunEvent, RunState, TaskState } from "../types/run";
-
-const AGENT_CHOICES = [
-  {
-    preset: "test",
-    agentId: null,
-    name: "软件设计联队",
-    role: "多智能体协作",
-    description: "先完成软件方案设计，再基于设计生成可执行的 MySQL 数据库结构。",
-    capabilities: ["需求分析", "系统设计", "MySQL 建模"],
-    icon: Network,
-  },
-  {
-    preset: "software-design",
-    agentId: "software_designer",
-    name: "软件设计师",
-    role: "Software Designer",
-    description: "把产品需求整理为可直接实施的软件设计文档，覆盖模块、数据模型与接口。",
-    capabilities: ["架构设计", "模块拆分", "验收标准"],
-    icon: PenTool,
-  },
-  {
-    preset: "sql-generator",
-    agentId: "sql_generator",
-    name: "SQL 生成器",
-    role: "SQL Generator",
-    description: "根据业务数据需求或现有设计，生成包含约束与索引的 MySQL 8 脚本。",
-    capabilities: ["表结构", "索引设计", "外键约束"],
-    icon: Database,
-  },
-] as const;
+import { artifactUrl, getRun, listAgentCatalog, runAgentCatalogItem } from "../lib/api";
+import type { CatalogItem } from "../types/agentBuilder";
+import type { RunEvent, RunState, TaskState } from "../types/run";
 
 const EXAMPLES: Record<string, string[]> = {
   test: [
@@ -83,8 +52,7 @@ export function AgentPage() {
   const [prompt, setPrompt] = useState(statePrompt || "");
   const [run, setRun] = useState<RunState | null>(null);
   const [selectedPreset, setSelectedPreset] = useState("test");
-  const [availableAgents, setAvailableAgents] = useState<AgentInfo[]>([]);
-  const [availablePresets, setAvailablePresets] = useState<string[]>([]);
+  const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [layer, setLayer] = useState({ current: 0, total: 2 });
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState("");
@@ -93,16 +61,15 @@ export function AgentPage() {
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const runId = searchParams.get("run");
   const busy = run?.status === "pending" || run?.status === "running";
-  const selectedChoice = AGENT_CHOICES.find((choice) => choice.preset === selectedPreset) || AGENT_CHOICES[0];
+  const choices = catalog.filter((item) => item.can_run && item.source !== "draft");
+  const selectedChoice = choices.find((choice) => choice.id === selectedPreset) || choices[0] || { id: "test", name: "智能体", role: "", description: "", capabilities: [], kind: "team" as const };
 
   useEffect(() => {
-    void Promise.all([listAgents(), listPresets()]).then(([agents, presets]) => {
-      setAvailableAgents(agents);
-      setAvailablePresets(presets.map((preset) => preset.name));
-    }).catch(() => {
-      setAvailableAgents([]);
-      setAvailablePresets([]);
-    });
+    void listAgentCatalog().then((items) => {
+      const runnable = items.filter((item) => item.can_run && item.source !== "draft");
+      setCatalog(items);
+      setSelectedPreset((current) => runnable.some((item) => item.id === current) ? current : (runnable[0]?.id || current));
+    }).catch(() => setCatalog([]));
   }, []);
 
   const hydrate = useCallback(async (id: string) => {
@@ -153,7 +120,8 @@ export function AgentPage() {
     void hydrate(runId).then((loaded) => {
       if (cancelled) return;
       setPrompt("");
-      setSelectedPreset(loaded.preset);
+      const snapshotId = loaded.preset.includes(":") ? loaded.preset.split(":")[1]?.split("@")[0] : loaded.preset;
+      setSelectedPreset(snapshotId || loaded.preset);
       if (!loaded.tasks.some((task) => task.id === "create-design")) setActiveArtifact("sql");
       else setActiveArtifact("design");
       if (["pending", "running"].includes(loaded.status)) connect(runId);
@@ -172,7 +140,7 @@ export function AgentPage() {
     setLayer({ current: 0, total: 2 });
     setActiveArtifact(selectedPreset === "sql-generator" ? "sql" : "design");
     try {
-      const created = await createRun(content, selectedPreset);
+      const created = await runAgentCatalogItem(selectedChoice.id, content);
       const loaded = await getRun(created.id);
       setRun(loaded);
       setSearchParams({ run: created.id }, { replace: true });
@@ -202,8 +170,9 @@ export function AgentPage() {
 
   const design = run?.tasks.find((task) => task.id === "create-design");
   const sql = run?.tasks.find((task) => task.id === "create-sql");
-  const artifactTask = activeArtifact === "design" ? design : sql;
-  const hasOutput = Boolean(design?.output || sql?.output);
+  const genericResult = [...(run?.tasks || [])].reverse().find((task) => task.output);
+  const artifactTask = (activeArtifact === "design" ? design : sql) || genericResult;
+  const hasOutput = Boolean(artifactTask?.output);
 
   return (
     <div className="agent-page">
@@ -217,21 +186,19 @@ export function AgentPage() {
           {!run && (
             <div className="agent-welcome">
               <div className="agent-catalog-heading">
-                <div><span className="catalog-eyebrow">智能体目录</span><h2>选择本次任务的执行方式</h2><p>当前提供 {availableAgents.length || 2} 个智能体，可单独执行或组成联队协作。</p></div>
-                <span className="catalog-count"><Bot size={15} />{availableAgents.length || 2} 个可用</span>
+                <div><span className="catalog-eyebrow">智能体目录</span><h2>选择本次任务的执行方式</h2><p>当前提供 {choices.length} 个可运行定义，目录由服务端动态加载。</p></div>
+                <span className="catalog-count"><Bot size={15} />{choices.length} 个可用</span>
               </div>
               <div className="agent-choice-grid">
-                {AGENT_CHOICES.map((choice) => {
-                  const Icon = choice.icon;
-                  const available = availablePresets.length === 0 || availablePresets.includes(choice.preset);
+                {choices.map((choice) => {
+                  const Icon = choice.kind === "team" ? Network : Bot;
                   return (
                     <button
-                      key={choice.preset}
-                      className={selectedPreset === choice.preset ? "agent-choice active" : "agent-choice"}
-                      onClick={() => { setSelectedPreset(choice.preset); setPrompt(""); }}
-                      disabled={!available}
+                      key={`${choice.source}-${choice.id}`}
+                      className={selectedPreset === choice.id ? "agent-choice active" : "agent-choice"}
+                      onClick={() => { setSelectedPreset(choice.id); setPrompt(""); }}
                     >
-                      <span className="agent-choice-top"><i><Icon size={20} /></i><em>{selectedPreset === choice.preset ? <><Check size={13} />已选择</> : available ? "可用" : "不可用"}</em></span>
+                      <span className="agent-choice-top"><i><Icon size={20} /></i><em>{selectedPreset === choice.id ? <><Check size={13} />已选择</> : "可用"}</em></span>
                       <strong>{choice.name}</strong>
                       <small>{choice.role}</small>
                       <p>{choice.description}</p>
@@ -262,6 +229,7 @@ export function AgentPage() {
                       <div className="artifact-tabs">
                         {design && <button className={activeArtifact === "design" ? "active" : ""} onClick={() => setActiveArtifact("design")}><FileText size={14} />设计文档</button>}
                         {sql && <button className={activeArtifact === "sql" ? "active" : ""} onClick={() => setActiveArtifact("sql")}><Braces size={14} />SQL</button>}
+                        {!design && !sql && <button className="active"><FileText size={14} />运行结果</button>}
                       </div>
                       {artifactTask?.artifact && <a href={artifactUrl(run.id, artifactTask.artifact)} title="下载产物"><Download size={15} /></a>}
                     </header>

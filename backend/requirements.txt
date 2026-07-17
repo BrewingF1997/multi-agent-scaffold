@@ -8,3 +8,4 @@ python-multipart>=0.0.20,<1
 pypdf>=5.0,<7
 SQLAlchemy>=2.0,<3
 PyMySQL>=1.1,<2
+jsonschema>=4.23,<5

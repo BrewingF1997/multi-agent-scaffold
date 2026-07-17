@@ -71,6 +71,8 @@ class RunState(BaseModel):
     error: str | None = None
     created_at: str = Field(default_factory=utc_now)
     completed_at: str | None = None
+    final_task_id: str | None = None
+    config_snapshot: dict[str, Any] | None = None
 
 
 class RunEvent(BaseModel):

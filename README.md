@@ -130,6 +130,25 @@ python -m unittest discover -s tests -v
 
 The tests cover the complete two-step workflow and upstream failure propagation.
 
+## Agent builder
+
+The `/agent` route is a dynamic catalog for built-in agents, YAML presets, user-published definitions, and local drafts. Select **新增智能体** to create either a declarative single agent or a version-pinned Team DAG. The workflow supports structured and YAML editing, server-side schema/security validation, draft test runs, explicit publication, immutable versions, disabling, and dependency-aware archival.
+
+Published definitions are stored outside the source tree:
+
+```text
+backend/.data/definitions/
+  drafts/{draft_id}/draft.json
+  agents/{agent_id}/versions/{version}/
+  teams/{team_id}/versions/{version}/
+  index.json
+  audit.jsonl
+```
+
+Model output is accepted only as strict JSON and validated before the server generates YAML, prompt, and optional output-schema files. The configurable runtime does not import generated modules, install packages, execute Shell commands, accept absolute artifact paths, or expand tool permissions. Every formal run records its fixed definition snapshot.
+
+Builder APIs are rooted at `/api/agent-builder`; catalog and lifecycle APIs use `/api/agent-catalog` and `/api/agent-definitions`.
+
 ## Project workspace
 
 The `/projects` route adds a persistent software project workspace on top of the original preset runner. SQLAlchemy persists projects, tasks, attachments, plans, immutable execution snapshots, runs, SSE events, and generated artifacts. MySQL is recommended for deployment; when no MySQL settings are present, local development uses `backend/.data/app.db` through SQLite. Existing JSON/JSONL project and run directories are imported automatically on the first database-backed startup. Configured source directories are never removed by normal project deletion.

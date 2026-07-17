@@ -18,6 +18,9 @@ from app.project_routes import build_project_router
 from app.project_service import ProjectService
 from app.project_store import ProjectStore
 from app.store import RunStore
+from app.agent_builder_routes import build_agent_builder_router
+from app.agent_builder_service import AgentBuilderService
+from app.agent_builder_store import DefinitionStore
 
 
 settings = get_settings()
@@ -29,6 +32,8 @@ agents = build_agent_registry(llm)
 orchestrator = DagOrchestrator(store, presets, agents)
 project_store = ProjectStore(database, settings.data_dir / "projects")
 project_service = ProjectService(project_store, orchestrator, llm, set(agents))
+definition_store = DefinitionStore(settings.data_dir / "definitions")
+agent_builder_service = AgentBuilderService(definition_store, llm, agents, presets, orchestrator)
 
 app = FastAPI(title="Multi-Agent Scaffold API", version="0.1.0")
 app.add_middleware(
@@ -39,6 +44,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(build_project_router(project_service))
+app.include_router(build_agent_builder_router(agent_builder_service))
 
 
 @app.get("/api/health")
@@ -59,11 +65,8 @@ async def list_presets() -> list[dict]:
 
 
 @app.get("/api/agents")
-async def list_agents() -> list[dict[str, str]]:
-    return [
-        {"id": agent.id, "role": agent.role, "description": agent.description}
-        for agent in agents.values()
-    ]
+async def list_agents() -> list[dict]:
+    return [item.model_dump(mode="json") for item in agent_builder_service.catalog() if item.kind == "agent" and item.source != "draft"]
 
 
 @app.post("/api/runs", response_model=CreateRunResponse, status_code=202)

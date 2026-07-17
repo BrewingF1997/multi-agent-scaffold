@@ -103,14 +103,14 @@ export function Layout() {
           <div className="sidebar-sessions">
             <div className="sidebar-section-head">
               <span>最近会话</span>
-              <button onClick={() => navigate("/agent")} title="新建会话"><Plus size={14} /></button>
+              <button onClick={() => navigate("/agent/run")} title="新建会话"><Plus size={14} /></button>
             </div>
             <div className="recent-session-list">
               {recent.map((run) => (
                 <div className="recent-session-item" key={run.id}>
                   <button
-                    className={`recent-session-open ${activeRun === run.id && location.pathname === "/agent" ? "active" : ""}`}
-                    onClick={() => navigate(`/agent?run=${encodeURIComponent(run.id)}`)}
+                    className={`recent-session-open ${activeRun === run.id && location.pathname === "/agent/run" ? "active" : ""}`}
+                    onClick={() => navigate(`/agent/run?run=${encodeURIComponent(run.id)}`)}
                     title={run.prompt}
                   >
                     <span className={`session-dot status-${run.status}`} />

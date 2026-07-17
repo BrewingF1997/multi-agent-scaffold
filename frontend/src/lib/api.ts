@@ -1,5 +1,6 @@
 import type { AgentInfo, HealthStatus, PresetSpec, RunState } from "../types/run";
 import type { DatabaseConfig, ExecutionPlan, Page, Project, ProjectPayload, ProjectRun, ProjectTask, ProjectTaskStatus, ProjectTaskType, TaskAttachment } from "../types/project";
+import type { CatalogItem, DefinitionDraft, DefinitionRecord, DefinitionStatus, DraftRequirement } from "../types/agentBuilder";
 
 async function parseResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
@@ -57,6 +58,66 @@ export function getHealth(): Promise<HealthStatus> {
 
 export function artifactUrl(runId: string, name: string): string {
   return `/api/runs/${encodeURIComponent(runId)}/artifacts/${encodeURIComponent(name)}`;
+}
+
+export function listAgentCatalog(): Promise<CatalogItem[]> {
+  return fetch("/api/agent-catalog").then((response) => parseResponse<CatalogItem[]>(response));
+}
+
+export function createAgentDraft(payload: DraftRequirement): Promise<DefinitionDraft> {
+  return fetch("/api/agent-builder/drafts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }).then((response) => parseResponse<DefinitionDraft>(response));
+}
+
+export function getAgentDraft(draftId: string): Promise<DefinitionDraft> {
+  return fetch(`/api/agent-builder/drafts/${encodeURIComponent(draftId)}`).then((response) => parseResponse<DefinitionDraft>(response));
+}
+
+export function generateAgentDraft(draftId: string): Promise<DefinitionDraft> {
+  return fetch(`/api/agent-builder/drafts/${encodeURIComponent(draftId)}/generate`, { method: "POST" }).then((response) => parseResponse<DefinitionDraft>(response));
+}
+
+export function updateAgentDraft(draftId: string, payload: { content?: Record<string, unknown>; yaml_text?: string }): Promise<DefinitionDraft> {
+  return fetch(`/api/agent-builder/drafts/${encodeURIComponent(draftId)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }).then((response) => parseResponse<DefinitionDraft>(response));
+}
+
+export function validateAgentDraft(draftId: string): Promise<DefinitionDraft> {
+  return fetch(`/api/agent-builder/drafts/${encodeURIComponent(draftId)}/validate`, { method: "POST" }).then((response) => parseResponse<DefinitionDraft>(response));
+}
+
+export function deleteAgentDraft(draftId: string): Promise<void> {
+  return fetch(`/api/agent-builder/drafts/${encodeURIComponent(draftId)}`, { method: "DELETE" }).then(async (response) => { if (!response.ok) await parseResponse<never>(response); });
+}
+
+export function testAgentDraft(draftId: string, input: string): Promise<{ id: string; status: string }> {
+  return fetch(`/api/agent-builder/drafts/${encodeURIComponent(draftId)}/test-runs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ input }) }).then((response) => parseResponse<{ id: string; status: string }>(response));
+}
+
+export function publishAgentDraft(draftId: string, idempotencyKey: string): Promise<DefinitionRecord> {
+  return fetch(`/api/agent-builder/drafts/${encodeURIComponent(draftId)}/publish`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmation: true, idempotency_key: idempotencyKey }) }).then((response) => parseResponse<DefinitionRecord>(response));
+}
+
+export function getAgentDefinition(definitionId: string): Promise<DefinitionRecord> {
+  return fetch(`/api/agent-definitions/${encodeURIComponent(definitionId)}`).then((response) => parseResponse<DefinitionRecord>(response));
+}
+
+export function listAgentVersions(definitionId: string): Promise<Array<{ version: number; published_at: string; content_hash: string; created_by: string }>> {
+  return fetch(`/api/agent-definitions/${encodeURIComponent(definitionId)}/versions`).then((response) => parseResponse<Array<{ version: number; published_at: string; content_hash: string; created_by: string }>>(response));
+}
+
+export function createAgentVersion(definitionId: string): Promise<DefinitionDraft> {
+  return fetch(`/api/agent-definitions/${encodeURIComponent(definitionId)}/new-version`, { method: "POST" }).then((response) => parseResponse<DefinitionDraft>(response));
+}
+
+export function changeAgentDefinitionStatus(definitionId: string, action: "disable" | "enable" | "archive"): Promise<DefinitionRecord> {
+  return fetch(`/api/agent-definitions/${encodeURIComponent(definitionId)}/${action}`, { method: "POST" }).then((response) => parseResponse<DefinitionRecord>(response));
+}
+
+export function runAgentDefinition(definitionId: string, input: string): Promise<{ id: string; status: string }> {
+  return fetch(`/api/agent-definitions/${encodeURIComponent(definitionId)}/runs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ input }) }).then((response) => parseResponse<{ id: string; status: string }>(response));
+}
+
+export function runAgentCatalogItem(catalogId: string, input: string): Promise<{ id: string; status: string }> {
+  return fetch(`/api/agent-catalog/${encodeURIComponent(catalogId)}/runs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ input }) }).then((response) => parseResponse<{ id: string; status: string }>(response));
 }
 
 export function listProjects(options: { page?: number; pageSize?: number; search?: string; sort?: string } = {}): Promise<Page<Project>> {
